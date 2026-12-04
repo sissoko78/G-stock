@@ -3,6 +3,7 @@ import type { MovementFormData } from '../../../shared/services/appDataSchema'
 import { createId } from '../../../shared/utils/format'
 import { failure, success, type Result } from '../../../shared/utils/result'
 import { ValidationError } from '../../../shared/utils/errors'
+import { formatProductStock, roundStock } from '../../../shared/utils/productUnits'
 
 export interface MovementResult { products: Product[]; movement: Movement }
 
@@ -12,17 +13,19 @@ export const createMovement = (
   const product = products.find((item) => item.id === input.productId)
   if (!product) return failure(new ValidationError('Ce produit est introuvable. Actualisez la page et réessayez.'))
   const isIncoming = input.type === 'Entrée'
-  if (!isIncoming && product.stock < input.quantity) {
-    return failure(new ValidationError(`Stock insuffisant : il reste ${product.stock} ${product.unit}.`))
+  const unitFactor = input.unitFactor ?? 1
+  const baseQuantity = roundStock(input.quantity * unitFactor)
+  if (!isIncoming && product.stock + 1e-8 < baseQuantity) {
+    return failure(new ValidationError(`Stock insuffisant : il reste ${formatProductStock(product)}.`))
   }
   const movement: Movement = {
-    ...input, id: createId(), quantity: input.quantity, supplier,
-    unitPrice: input.unitPrice, costAtTime: product.cost, date: now, user: userName,
+    ...input, id: createId(), quantity: input.quantity, unit: input.unit || product.unit, unitFactor, supplier,
+    unitPrice: input.unitPrice, costAtTime: roundStock(product.cost * unitFactor), date: now, user: userName,
   }
   const nextProducts = products.map((item) => item.id !== product.id ? item : {
     ...item,
-    stock: item.stock + (isIncoming ? input.quantity : -input.quantity),
-    cost: isIncoming && input.reason === 'Achat fournisseur' ? input.unitPrice : item.cost,
+    stock: Math.max(0, roundStock(item.stock + (isIncoming ? baseQuantity : -baseQuantity))),
+    cost: isIncoming && input.reason === 'Achat fournisseur' ? roundStock(input.unitPrice / unitFactor) : item.cost,
   })
   return success({ products: nextProducts, movement })
 }

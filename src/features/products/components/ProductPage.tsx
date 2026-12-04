@@ -8,6 +8,7 @@ import { SearchBox } from '../../../shared/components/ui/SearchBox'
 import { Pagination } from '../../../shared/components/ui/Pagination'
 import { ProductFormDialog } from './ProductFormDialog'
 import { LIST_PAGE_SIZE } from '../../../shared/utils/constants'
+import { formatProductStock } from '../../../shared/utils/productUnits'
 
 interface Props { products: Product[]; onSave: (input: ProductFormData) => void; onArchive: (product: Product) => void; onExport: () => void }
 type ProductFilter = 'Tous' | 'Stock faible' | 'En rupture'
@@ -52,7 +53,7 @@ function EmptyProducts({ onCreate }: { onCreate: () => void }) {
 }
 
 function ProductTable({ products, onEdit, onArchive }: { products: Product[]; onEdit: (product: Product) => void; onArchive: (product: Product) => void }) {
-  return <div className="table-scroll"><table><thead><tr><th>PRODUIT</th><th>CATÉGORIE</th><th>COÛT D'ACHAT</th><th>STOCK DISPONIBLE</th><th>SEUIL</th><th>VALEUR DU STOCK</th><th /></tr></thead>
+  return <div className="table-scroll"><table><thead><tr><th>PRODUIT</th><th>CATÉGORIE</th><th>COÛT / UNITÉ REF.</th><th>STOCK DISPONIBLE</th><th>SEUIL</th><th>VALEUR DU STOCK</th><th /></tr></thead>
     <tbody>{products.map((product, index) => <ProductRow key={product.id} product={product} index={index} onEdit={onEdit} onArchive={onArchive} />)}</tbody></table></div>
 }
 
@@ -60,8 +61,8 @@ function ProductRow({ product, index, onEdit, onArchive }: { product: Product; i
   const isLow = product.stock <= product.threshold
   const handleArchive = () => { if (window.confirm(`Archiver « ${product.name} » ? Son historique sera conservé.`)) onArchive(product) }
   return <tr><td><div className="product-cell"><span className={`product-thumb thumb-${index % 5}`}>{product.name.slice(0, 1)}</span><span><b>{product.name}</b><small>{product.sku}</small></span></div></td>
-    <td><span className="category-label">{product.category}</span></td><td>{formatMoney(product.cost)}</td>
-    <td><div className="stock-cell"><b className={isLow ? 'low-value' : ''}>{product.stock}</b><small>{product.unit}</small>{isLow && <span className={`mini-status ${product.stock === 0 ? 'out' : ''}`}>{product.stock ? 'Stock faible' : 'Rupture'}</span>}</div></td>
+    <td><span className="category-label">{product.category}</span></td><td>{formatMoney(product.cost)}<small className="subcell">par {product.unit}</small></td>
+    <td><div className="stock-cell"><b className={isLow ? 'low-value' : ''}>{formatProductStock(product)}</b>{isLow && <span className={`mini-status ${product.stock === 0 ? 'out' : ''}`}>{product.stock ? 'Stock faible' : 'Rupture'}</span>}</div></td>
     <td>{product.threshold} <span className="muted">{product.unit}</span></td><td className="numeric bold">{formatMoney(product.stock * product.cost)}</td>
     <td><div className="row-actions"><button onClick={() => onEdit(product)}>Modifier</button><button aria-label={`Archiver ${product.name}`} onClick={handleArchive}><Icon name="more" /></button></div></td></tr>
 }

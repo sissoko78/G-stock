@@ -11,10 +11,17 @@ export interface Product {
   sku: string
   category: string
   unit: string
+  packagingUnits?: ProductPackagingUnit[]
   cost: number
   stock: number
   threshold: number
   archived: boolean
+}
+
+export interface ProductPackagingUnit {
+  name: string
+  /** Quantity of the product's base unit represented by one of this unit. */
+  factor: number
 }
 
 export interface Supplier {
@@ -31,6 +38,8 @@ export interface Movement {
   type: MovementType
   reason: MovementReason
   quantity: number
+  unit?: string
+  unitFactor?: number
   unitPrice: number
   costAtTime: number
   date: string

@@ -13,6 +13,7 @@ import { HelpDialog } from './shared/components/ui/HelpDialog'
 import { Icon, type IconName } from './shared/components/ui/Icon'
 import { LoadingScreen } from './shared/components/ui/LoadingScreen'
 import { formatDate, getInitials } from './shared/utils/format'
+import { formatProductStock } from './shared/utils/productUnits'
 import { useAuthSession } from './features/auth/useAuthSession'
 import { SignInPage } from './features/auth/SignInPage'
 import { SuperAdminPage } from './features/auth/SuperAdminPage'
@@ -98,7 +99,7 @@ function Topbar({ page, onMenu, onAlerts, userName }: { page: PageId; onMenu: ()
 
 function PageContent({ page, setPage, inventory, products, movementIntent, onMovementIntentHandled, onCreateMovement, userName }: { page: PageId; setPage: (page: PageId) => void; inventory: ReturnType<typeof useAppData>; products: ReturnType<typeof useAppData>['data']['products']; movementIntent: 'Entrée' | 'Sortie' | null; onMovementIntentHandled: () => void; onCreateMovement: (type: 'Entrée' | 'Sortie') => void; userName: string }) {
   if (page === 'dashboard') return <DashboardPage companyName={inventory.data.company.name} userName={userName} products={products} movements={inventory.data.movements} onNavigate={setPage} onCreateMovement={onCreateMovement}/>
-  if (page === 'products') return <ProductPage products={products} onSave={inventory.addProduct} onArchive={inventory.archiveProduct} onExport={() => { downloadCsv([['Produit', 'Référence', 'Catégorie', 'Unité', 'Stock', 'Seuil', 'Coût unitaire', 'Valeur'], ...products.map((product) => [product.name, product.sku, product.category, product.unit, product.stock, product.threshold, product.cost, product.stock * product.cost])], 'etat-du-stock.csv'); inventory.notify('success', 'État du stock exporté au format CSV.') }}/>
+  if (page === 'products') return <ProductPage products={products} onSave={inventory.addProduct} onArchive={inventory.archiveProduct} onExport={() => { downloadCsv([['Produit', 'Référence', 'Catégorie', 'Unité de référence', 'Unités de conditionnement', 'Stock disponible', 'Seuil', 'Coût unitaire', 'Valeur'], ...products.map((product) => [product.name, product.sku, product.category, product.unit, (product.packagingUnits ?? []).map((unit) => `1 ${unit.name} = ${unit.factor} ${product.unit}`).join(' ; '), formatProductStock(product), product.threshold, product.cost, product.stock * product.cost])], 'etat-du-stock.csv'); inventory.notify('success', 'État du stock exporté au format CSV.') }}/>
   if (page === 'movements') return <MovementPage movements={inventory.data.movements} products={products} suppliers={inventory.data.suppliers} onSave={inventory.recordMovement} initialType={movementIntent} onInitialTypeHandled={onMovementIntentHandled}/>
   if (page === 'reports') return <Suspense fallback={<ReportSkeleton/>}><ReportsPage data={inventory.data} onRestore={inventory.restoreData} onError={(message) => inventory.notify('error', message)} onNotice={(message) => inventory.notify('success', message)}/></Suspense>
   if (page === 'suppliers') return <SupplierPage suppliers={inventory.data.suppliers} movements={inventory.data.movements} onAdd={inventory.addSupplier} onRemove={inventory.removeSupplier}/>

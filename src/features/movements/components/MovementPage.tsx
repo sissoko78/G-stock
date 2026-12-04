@@ -9,6 +9,7 @@ import { MovementFormDialog } from './MovementFormDialog'
 import { Pagination } from '../../../shared/components/ui/Pagination'
 import { Modal } from '../../../shared/components/ui/Modal'
 import { LIST_PAGE_SIZE } from '../../../shared/utils/constants'
+import { formatProductStock } from '../../../shared/utils/productUnits'
 
 interface Props { movements: Movement[]; products: Product[]; suppliers: Supplier[]; onSave: (data: MovementFormData) => boolean; initialType?: 'Entrée' | 'Sortie' | null; onInitialTypeHandled: () => void }
 export function MovementPage({ movements, products, suppliers, onSave, initialType, onInitialTypeHandled }: Props) {
@@ -43,14 +44,14 @@ function matchesMovement(item: Movement, products: Product[], term: string, filt
 }
 
 function MovementTable({ movements, products }: { movements: Movement[]; products: Product[] }) {
-  return <div className="table-scroll"><table><thead><tr><th>OPÉRATION</th><th>PRODUIT</th><th>QUANTITÉ</th><th>PRIX UNITAIRE</th><th>MONTANT</th><th>DATE & HEURE</th><th>UTILISATEUR</th></tr></thead><tbody>
+  return <div className="table-scroll"><table><thead><tr><th>OPÉRATION</th><th>PRODUIT</th><th>QUANTITÉ</th><th>PRIX / UNITÉ SAISIE</th><th>MONTANT</th><th>DATE & HEURE</th><th>UTILISATEUR</th></tr></thead><tbody>
     {movements.map((item) => <MovementRow key={item.id} movement={item} products={products} />)}</tbody></table></div>
 }
 
 function MovementRow({ movement, products }: { movement: Movement; products: Product[] }) {
   const product = products.find((item) => item.id === movement.productId)
   return <tr><td><span className={`movement-tag ${movement.type === 'Entrée' ? 'entry' : 'exit'}`}><i />{movement.reason}</span></td>
-    <td className="bold">{product?.name ?? 'Produit archivé'}</td><td><span className={`qty-label ${movement.type === 'Entrée' ? 'positive' : 'negative'}`}>{movement.type === 'Entrée' ? '+' : '−'}{movement.quantity}</span></td>
+    <td className="bold">{product?.name ?? 'Produit archivé'}</td><td><span className={`qty-label ${movement.type === 'Entrée' ? 'positive' : 'negative'}`}>{movement.type === 'Entrée' ? '+' : '−'}{movement.quantity} {movement.unit ?? product?.unit ?? ''}</span></td>
     <td>{formatMoney(movement.unitPrice)}</td><td className="numeric bold">{formatMoney(movement.quantity * movement.unitPrice)}</td>
     <td>{formatDate(movement.date)}<small className="subcell">{formatTime(movement.date)}</small></td><td><span className="user-inline"><i>{getInitials(movement.user)}</i>{movement.user}</span></td></tr>
 }
@@ -61,7 +62,7 @@ function InventoryDialog({ products, onClose, onSave }: { products: Product[]; o
   const differences = products.map((product) => ({ product, quantity: Number(counts[product.id] ?? product.stock) - product.stock })).filter((item) => item.quantity !== 0)
   const hasInvalidCount = products.some((product) => isInvalidCount(counts[product.id] ?? String(product.stock)))
   const handleValidate = () => {
-    differences.forEach(({ product, quantity }) => onSave({ productId: product.id, type: quantity > 0 ? 'Entrée' : 'Sortie', reason: quantity > 0 ? 'Ajustement positif' : 'Ajustement négatif', quantity: Math.abs(quantity), unitPrice: product.cost, supplier: '' }))
+    differences.forEach(({ product, quantity }) => onSave({ productId: product.id, type: quantity > 0 ? 'Entrée' : 'Sortie', reason: quantity > 0 ? 'Ajustement positif' : 'Ajustement négatif', quantity: Math.abs(quantity), unitPrice: product.cost, supplier: '', unit: product.unit, unitFactor: 1 }))
     onClose()
   }
   return <Modal title={isConfirming ? 'Confirmer les écarts' : 'Inventaire physique'} onClose={onClose} wide>
@@ -70,8 +71,8 @@ function InventoryDialog({ products, onClose, onSave }: { products: Product[]; o
 }
 
 function InventoryCounts({ products, counts, onChange, hasInvalidCount, onContinue, onClose }: { products: Product[]; counts: Record<string, string>; onChange: (counts: Record<string, string>) => void; hasInvalidCount: boolean; onContinue: () => void; onClose: () => void }) {
-  return <><p className="inventory-intro">Comptez vos produits et saisissez les quantités réelles. Les différences seront ajoutées au journal.</p><div className="inventory-list"><div className="inventory-head"><span>PRODUIT</span><span>STOCK</span><span>COMPTÉ</span><span>ÉCART</span></div>
-    {products.map((product) => <div className="inventory-row" key={product.id}><span><b>{product.name}</b><small>{product.sku}</small></span><span>{product.stock} {product.unit}</span><span><input aria-label={`Quantité comptée pour ${product.name}`} type="number" min="0" step="1" value={counts[product.id]} onChange={(event) => onChange({ ...counts, [product.id]: event.target.value })}/></span><b>{Number(counts[product.id] ?? product.stock) - product.stock || '—'}</b></div>)}</div>
+  return <><p className="inventory-intro">Comptez vos produits dans leur unité de référence. Les différences seront ajoutées au journal.</p><div className="inventory-list"><div className="inventory-head"><span>PRODUIT</span><span>STOCK</span><span>COMPTÉ</span><span>ÉCART</span></div>
+    {products.map((product) => <div className="inventory-row" key={product.id}><span><b>{product.name}</b><small>{product.sku} · {product.unit}</small></span><span>{formatProductStock(product)}</span><span><input aria-label={`Quantité comptée en ${product.unit} pour ${product.name}`} type="number" min="0" step="any" value={counts[product.id]} onChange={(event) => onChange({ ...counts, [product.id]: event.target.value })}/></span><b>{Number(counts[product.id] ?? product.stock) - product.stock || '—'}</b></div>)}</div>
     {hasInvalidCount && <p className="form-error" role="alert">Saisissez un nombre entier égal ou supérieur à zéro pour chaque produit.</p>}<div className="modal-actions"><Button variant="secondary" onClick={onClose}>Annuler</Button><Button disabled={hasInvalidCount} onClick={onContinue}>Vérifier les écarts</Button></div></>
 }
 
@@ -80,5 +81,5 @@ function InventoryConfirmation({ differences, onBack, onConfirm }: { differences
 }
 
 function isInvalidCount(value: string): boolean {
-  return value.trim() === '' || !Number.isInteger(Number(value)) || Number(value) < 0
+  return value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0
 }
