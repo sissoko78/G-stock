@@ -3,6 +3,7 @@ import type { Product } from '../../../shared/types/domain'
 import { productFormSchema, type ProductFormData } from '../../../shared/services/appDataSchema'
 import { Button } from '../../../shared/components/ui/Button'
 import { Field } from '../../../shared/components/ui/Field'
+import { Icon } from '../../../shared/components/ui/Icon'
 import { Modal } from '../../../shared/components/ui/Modal'
 
 interface Props { product: Product | null; products: Product[]; onClose: () => void; onSave: (product: ProductFormData) => void }
@@ -40,7 +41,7 @@ function ProductFields({ form, setForm }: { form: ProductDraft; setForm: (form: 
   </div>{form.id && <p className="form-hint">L'unité de référence est conservée pour protéger le stock et l'historique.</p>}
     <section className="packaging-editor"><div><b>Unités de conditionnement</b><p>Choisissez de préférence la plus petite unité comme référence. Exemple : 1 paquet = 12 bouteilles. Si l'unité de référence est le paquet, 1 bouteille = 0,083333 paquet.</p></div>
       {form.packagingUnits.map((item, index) => <div className="packaging-row" key={index}><Field label="Nom"><input value={item.name} placeholder="Paquet" onChange={(event) => setForm({ ...form, packagingUnits: form.packagingUnits.map((unit, row) => row === index ? { ...unit, name: event.target.value } : unit) })}/></Field><Field label={`Équivalent en ${form.unit}`}><input type="number" min="0.000000001" step="any" value={item.factor} placeholder="12" onChange={(event) => setForm({ ...form, packagingUnits: form.packagingUnits.map((unit, row) => row === index ? { ...unit, factor: event.target.value === '' ? '' : Number(event.target.value) } : unit) })}/></Field><button className="packaging-remove" type="button" aria-label={`Supprimer ${item.name || 'cette unité'}`} onClick={() => setForm({ ...form, packagingUnits: form.packagingUnits.filter((_, row) => row !== index) })}>×</button></div>)}
-      <button className="text-link packaging-add" type="button" onClick={() => setForm({ ...form, packagingUnits: [...form.packagingUnits, { name: '', factor: '' }] })}>+ Ajouter une unité</button>
+      <button className="packaging-add-button" type="button" onClick={() => setForm({ ...form, packagingUnits: [...form.packagingUnits, { name: '', factor: '' }] })}><span className="packaging-add-icon"><Icon name="plus" size={16}/></span><span className="packaging-add-copy"><b>Ajouter une unité</b><small>Ex. carton, paquet ou bouteille</small></span></button>
     </section>
   </>
 }
